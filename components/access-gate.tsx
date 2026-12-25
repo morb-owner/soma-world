@@ -48,10 +48,10 @@ export function AccessGate() {
         <section className="gate" aria-labelledby="gate-title">
           <motion.div className="gate-card" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7 }}>
             <div className="gate-orbit" aria-hidden="true"><span>S</span></div>
-            <p className="eyebrow">A LITTLE UNIVERSE MADE JUST FOR SOMA</p>
-            <h1 id="gate-title">SOMA</h1>
+            <p className="eyebrow" dir="ltr">A LITTLE UNIVERSE MADE JUST FOR SOMA</p>
+            <h1 id="gate-title" dir="ltr">SOMA</h1>
             <p className="gate-copy">أهلًا بسوما.. يمكن العالم كبير جدًا، لكن النهارده حبيت أعملك عالم صغير مخصوص ليكي.</p>
-            <p className="gate-sub">Not just a website. A world made for her.</p>
+            <p className="gate-sub" dir="ltr">Not just a website. A world made for her.</p>
             <form className="password-form" onSubmit={submit}>
               <label className="field-label" htmlFor="site-password">كلمة المرور</label>
               <input id="site-password" className="glass-input" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="اكتبي كلمة المرور للدخول" required minLength={4} maxLength={128} aria-describedby={error ? "gate-error" : "gate-note"} />

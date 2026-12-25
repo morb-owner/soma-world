@@ -85,9 +85,9 @@ export function SomaExperience() {
         </header>
         <section id="top" className="home-hero">
           <motion.div className="hero-copy" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .8 }}>
-            <p className="hero-tag">A LITTLE UNIVERSE MADE JUST FOR SOMA</p>
-            <h1 className="hero-title">SOMA</h1>
-            <p className="hero-phrase">Not Just a Website.<br />It’s a World Made for Her.</p>
+            <p className="hero-tag" dir="ltr">A LITTLE UNIVERSE MADE JUST FOR SOMA</p>
+            <h1 className="hero-title" dir="ltr">SOMA</h1>
+            <p className="hero-phrase" dir="ltr">Not Just a Website.<br />It’s a World Made for Her.</p>
             <p className="hero-message">{dailyMessage?.body || (typeof siteSettings.home_message === "string" ? siteSettings.home_message : defaultMessage)}</p>
             <div className="hero-actions">
               <button className="glass-button" onClick={() => contentSection("our-world")}><Sparkles size={16} /> اكتشفي عالمك</button>
