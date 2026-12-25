@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"SOMA WORLD"},{"path":"/admin/login","title":"SOMA ADMIN ACCESS"},{"path":"/admin","title":"SOMA MASTER CONTROL"},{"path":"/admin/:section","title":"SOMA MASTER CONTROL — Section"},{"path":"/api/health","title":"SOMA Health Check"}]}
