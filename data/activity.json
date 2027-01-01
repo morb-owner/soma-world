@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "id": "c2474636-0e63-4a90-81dd-785a9bb036fa",
+    "action": "admin.login",
+    "entityType": "security",
+    "entityId": null,
+    "createdAt": "2027-01-01T23:40:07.661Z"
+  }
+]
