@@ -1,103 +1,84 @@
 # SOMA WORLD
 
-موقع عربي خاص (**Mobile First** و **RTL**)، صُمم كهدية شخصية لسوما. يضم بوابة دخول محمية، تجربة كونية متحركة، عدّاد عيد الميلاد بتوقيت القاهرة، محتوى مجدولًا، ولوحة تحكم خاصة للأدمن.
+موقع عربي خاص (**Mobile First** و **RTL**)، صُمم كهدية شخصية لسوما. يعمل **بدون أي قاعدة بيانات (بدون Supabase أو PostgreSQL)** — جميع البيانات والإعدادات والرسائل تُحفظ مباشرة في ملفات **JSON** داخل مجلد `data/` في مستودع **GitHub الخاص** عبر GitHub API (مع `[skip ci]` حتى لا يستهلك Deploy على Vercel مع كل حفظ).
 
-التفاصيل الكاملة للمشروع محفوظة أيضًا في [`SOMA_WORLD.md`](./SOMA_WORLD.md).
+التوثيق القديم (نسخة Supabase السابقة) محفوظ للمرجعية في [`docs/SOMA_WORLD_LEGACY.md`](./docs/SOMA_WORLD_LEGACY.md).
 
 ## هيكلة المشروع
 
 ```text
 soma-world/
+├── data/                        # قاعدة البيانات كملفات JSON داخل GitHub
+│   ├── content.json             # الرسائل، الجوابات، الذكريات، الصور، المفاجآت...
+│   ├── settings.json            # رسالة الترحيب والألوان وإعدادات المظهر
+│   ├── media.json               # فهرس الملفات المرفوعة
+│   ├── activity.json            # آخر تعديلات الأدمن
+│   ├── auth.json                # كلمات مرور الموقع والأدمن (مشفرة تلقائيًا)
+│   └── media/                   # الملفات المرفوعة (تُعرض فقط بعد تسجيل الدخول)
 ├── app/
-│   ├── layout.tsx                      # Root Layout (ar / rtl)
-│   ├── globals.css                     # الأنماط العامة
-│   ├── page.tsx                        # الصفحة الرئيسية (بوابة الدخول / تجربة سوما)
+│   ├── layout.tsx               # Root Layout (ar / rtl)
+│   ├── globals.css              # التصميم الكوني والزجاجي
+│   ├── icon.svg                 # أيقونة الموقع
+│   ├── page.tsx                 # بوابة الدخول / تجربة SOMA WORLD
 │   ├── admin/
-│   │   ├── page.tsx                    # لوحة التحكم الرئيسية
-│   │   ├── login/page.tsx              # تسجيل دخول الأدمن
-│   │   └── [section]/page.tsx          # أقسام لوحة التحكم
+│   │   ├── page.tsx             # لوحة التحكم الرئيسية
+│   │   ├── login/page.tsx       # دخول الأدمن (كلمة مرور فقط)
+│   │   └── [section]/page.tsx   # أقسام لوحة التحكم
 │   └── api/
-│       ├── access/route.ts             # تحقق بوابة الموقع وتسجيل الخروج
-│       ├── health/route.ts             # فحص حالة الخدمة والإعدادات
-│       ├── site-settings/route.ts      # قراءة إعدادات المظهر للموقع
-│       ├── analytics/route.ts          # تسجيل التحليلات المجهولة
-│       ├── auth/[...all]/route.ts      # Better Auth API
-│       ├── content/[kind]/route.ts     # إدارة المحتوى (GET/POST/PATCH/DELETE)
-│       ├── media/
-│       │   ├── upload/route.ts         # إصدار رابط رفع موقّع لـ Supabase
-│       │   └── complete/route.ts       # تسجيل الملف بعد رفعه
-│       └── admin/
-│           ├── stats/route.ts          # إحصائيات لوحة التحكم
-│           ├── settings/route.ts       # حفظ الإعدادات وتغيير كلمة مرور الموقع
-│           ├── change-password/route.ts# تغيير كلمة مرور الأدمن
-│           ├── export/route.ts         # تصدير نسخة احتياطية JSON
-│           └── import/route.ts         # استيراد نسخة احتياطية JSON
+│       ├── access/route.ts      # دخول / خروج بوابة الموقع
+│       ├── health/route.ts      # فحص جاهزية الجلسات والتخزين
+│       ├── site-settings/       # قراءة إعدادات المظهر
+│       ├── content/[kind]/      # إضافة / تعديل / حذف المحتوى في data/content.json
+│       ├── media/upload/        # رفع الصور والصوتيات إلى data/media/
+│       ├── media/file/[id]/     # عرض خاص للملفات بعد التحقق من الجلسة
+│       └── admin/               # login, logout, stats, settings, change-password, export, import
 ├── components/
-│   ├── access-gate.tsx                 # واجهة بوابة الدخول
-│   ├── soma-experience.tsx             # تجربة SOMA WORLD الكاملة
-│   └── admin-workspace.tsx             # لوحة تحكم الأدمن
+│   ├── access-gate.tsx
+│   ├── soma-experience.tsx
+│   └── admin-workspace.tsx
 ├── lib/
-│   ├── db.ts                           # اتصال PostgreSQL / Drizzle
-│   ├── auth.ts                         # إعداد Better Auth
-│   ├── auth-client.ts                  # عميل Better Auth للواجهة
-│   ├── admin-session.ts                # جلسات الأدمن وسجل النشاط
-│   ├── site-session.ts                 # جلسة JWT لبوابة الموقع
-│   ├── passwords.ts                    # تشفير والتحقق عبر scrypt
-│   ├── rate-limit.ts                   # حماية من محاولات الدخول المتكررة
-│   ├── csrf.ts                         # التحقق من Origin موثوق
-│   ├── storage.ts                      # روابط Supabase Storage الموقعة
-│   ├── content.ts                      # أنواع المحتوى و Zod schemas
-│   └── birthday.ts                     # حساب العمر والعد التنازلي بتوقيت القاهرة
-├── drizzle/
-│   └── schema.ts                       # مخطط قاعدة البيانات (PostgreSQL)
-├── scripts/
-│   ├── hash-secret.ts                  # توليد scrypt hash تفاعليًا
-│   └── bootstrap-admin.ts              # إنشاء حساب الأدمن لأول مرة
-├── tests/
-│   ├── birthday.test.ts                # اختبارات التوقيت والعد التنازلي
-│   └── passwords.test.ts               # اختبارات تشفير كلمات المرور
-├── docs/                               # أرشيف ملفات المنصة السابقة (Manus)
-├── drizzle.config.ts
-├── next.config.ts
-├── pnpm-workspace.yaml
-├── tsconfig.json
-└── package.json
+│   ├── github-store.ts          # القراءة والكتابة المباشرة في GitHub API + fallback محلي
+│   ├── auth-store.ts            # التحقق من كلمات المرور وتحديثها
+│   ├── admin-session.ts         # جلسات JWT للأدمن + سجل النشاط
+│   ├── site-session.ts          # جلسات JWT لبوابة الموقع
+│   ├── passwords.ts             # تشفير والتحقق الآمن
+│   └── ...
+└── tests/
 ```
+
+## متغيرات البيئة المطلوبة في Vercel (بدون أي hash!)
+
+افتح **Vercel → Settings → Environment Variables** وأضف:
+
+| المتغير | الوصف |
+|---|---|
+| `SESSION_SECRET` | أي نص عشوائي بطول 32 حرفًا أو أكثر لتوقيع جلسات الدخول |
+| `GITHUB_TOKEN` | Fine-grained GitHub Token مقفول على مستودع `morb-owner/soma-world` بصلاحية **Contents: Read and write** (لحفظ التعديلات في GitHub من لوحة الأدمن) |
+| `GITHUB_REPO` | `morb-owner/soma-world` (قيمة افتراضية — اختياري) |
+| `GITHUB_BRANCH` | `main` (قيمة افتراضية — اختياري) |
+| `SITE_PASSWORD` | اختياري — لتعيين/تغيير كلمة سر الموقع نصيًا مباشرة من Vercel بدون hash |
+| `ADMIN_PASSWORD` | اختياري — لتعيين/تغيير كلمة سر الأدمن نصيًا مباشرة من Vercel بدون hash |
+
+> بعد إضافة المتغيرات اعمل **Redeploy** مرة واحدة في Vercel.  
+> ولو ما أضفتش `SITE_PASSWORD` / `ADMIN_PASSWORD` في Vercel، الموقع يقرأ تلقائيًا من `data/auth.json`، وتقدر تغيّرهم مباشرة من **مركز الأمان** جوه لوحة الأدمن بدون أي hash يدوي!
 
 ## التشغيل المحلي
 
 ```bash
 pnpm install
-cp .env.example .env.local
-# املأ متغيرات البيئة داخل .env.local
-
 pnpm typecheck
 pnpm test
 pnpm build
 pnpm dev
 ```
 
-## إعداد قاعدة البيانات والأدمن
+محليًا (بدون `GITHUB_TOKEN`)، القراءة والكتابة بتحصل مباشرة على مجلد `data/` على جهازك.
 
-```bash
-# إنشاء hashes لكلمتي مرور الأدمن والموقع
-pnpm secrets:hash
+## ملاحظات مهمة
 
-# تطبيق مخطط Drizzle على Supabase
-pnpm db:push
-
-# إنشاء أول حساب أدمن وإعداد hash بوابة الموقع (مرة واحدة فقط)
-pnpm admin:bootstrap
-```
-
-## النشر على GitHub و Vercel
-
-1. ارفع المشروع إلى **مستودع GitHub خاص** (تأكد أن `.env.local` غير مرفوع — محمي عبر `.gitignore`).
-2. اربط المستودع بـ **Vercel** (إعدادات Next.js الافتراضية: `pnpm install` و `pnpm build`).
-3. أضف جميع متغيرات البيئة الموجودة في `.env.example` داخل **Vercel → Settings → Environment Variables**.
-4. اضبط `BETTER_AUTH_URL` و `APP_ORIGIN` على رابط Vercel النهائي (مثال: `https://your-project.vercel.app`).
-5. أنشئ Storage Bucket خاص باسم `soma-private` في Supabase، ثم نفّذ `pnpm db:push` و `pnpm admin:bootstrap` لبيئة الإنتاج.
-
-## ملاحظة بخصوص صورة الخلفية
-
-ملف CSS (`app/globals.css`) يشير إلى `/images/red-cosmos-pexels.jpg`، وهذا الملف لم يكن مرفقًا في الأرشيف الأصلي. الموقع يعمل بتدرج كوني بديل جميل مباشرة، ويمكنك وضع الصورة في `public/images/red-cosmos-pexels.jpg` إذا كانت لديك.
+- **الفيديوهات الكبيرة:** GitHub مناسب للرسائل والإعدادات والصور والأغاني الخفيفة (حتى 10–15MB). للفيديوهات الكبيرة يمكنك لصق رابط خارجي داخل حقل JSON بالشكل:
+  ```json
+  { "externalUrl": "https://example.com/video.mp4" }
+  ```
+- **الخصوصية:** يجب أن يبقى مستودع GitHub **خاصًا (Private)** دائمًا.
+- **التحليلات:** لا تُسجَّل زيارات الصفحات داخل Git لتفادي امتلاء سجل الـ commits (يمكن تفعيل Vercel Web Analytics عند الحاجة).

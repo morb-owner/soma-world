@@ -1,4 +1,4 @@
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
 const N = 16_384;
 const r = 8;
@@ -38,4 +38,10 @@ export async function verifyPassword(value: string, encoded: string): Promise<bo
   } catch {
     return false;
   }
+}
+
+export function verifyPlainSecret(input: string, expected: string): boolean {
+  const a = createHash("sha256").update(input, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(a, b);
 }
