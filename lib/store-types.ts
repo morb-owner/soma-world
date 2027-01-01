@@ -31,6 +31,8 @@ export type StoredActivityLog = {
 };
 
 export type StoredAuthConfig = {
+  adminPassword?: string;
+  sitePassword?: string;
   adminPasswordHash?: string;
   sitePasswordHash?: string;
   updatedAt?: string;
