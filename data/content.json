@@ -42,18 +42,5 @@
     "sortOrder": 0,
     "createdAt": "2027-01-02T17:12:13.239Z",
     "updatedAt": "2027-01-02T17:14:35.063Z"
-  },
-  {
-    "id": "0643052a-879a-4138-a53d-7b40c6fc77ab",
-    "kind": "wish",
-    "title": "بحبك",
-    "body": "بحبك",
-    "payload": {},
-    "startsAt": "2027-01-02T17:16:00.000Z",
-    "endsAt": "2027-01-02T17:18:00.000Z",
-    "isPublished": false,
-    "sortOrder": 0,
-    "createdAt": "2027-01-02T17:15:54.348Z",
-    "updatedAt": "2027-01-02T17:15:54.348Z"
   }
 ]
