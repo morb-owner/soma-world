@@ -79,13 +79,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ki
   const parsed = contentInputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "تحقق من الحقول المدخلة." }, { status: 400 });
 
+  const cleanPayload = { ...parsed.data.payload };
+  delete cleanPayload.signedUrl;
   const now = new Date().toISOString();
   const created: StoredContentEntry = {
     id: randomUUID(),
     kind,
     title: parsed.data.title,
     body: parsed.data.body,
-    payload: parsed.data.payload,
+    payload: cleanPayload,
     startsAt: parsed.data.startsAt ?? null,
     endsAt: parsed.data.endsAt ?? null,
     isPublished: parsed.data.isPublished,
@@ -129,11 +131,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ k
       (current) =>
         current.map((item) => {
           if (item.id !== body.data.id || item.kind !== kind) return item;
+          const cleanPayload = { ...body.data.data.payload };
+          delete cleanPayload.signedUrl;
           updated = {
             ...item,
             title: body.data.data.title,
             body: body.data.data.body,
-            payload: body.data.data.payload,
+            payload: cleanPayload,
             startsAt: body.data.data.startsAt ?? null,
             endsAt: body.data.data.endsAt ?? null,
             isPublished: body.data.data.isPublished,

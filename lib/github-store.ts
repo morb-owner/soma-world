@@ -43,7 +43,9 @@ async function githubFetch(apiPath: string, init: RequestInit = {}) {
   const url = `https://api.github.com/repos/${repo}/${apiPath}`;
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  headers.set("Accept", "application/vnd.github+json");
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/vnd.github+json");
+  }
   headers.set("X-GitHub-Api-Version", "2022-11-28");
   headers.set("User-Agent", "soma-world-app");
   if (init.body && !headers.has("Content-Type")) {

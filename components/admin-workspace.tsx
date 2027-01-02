@@ -42,7 +42,8 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
-  const [form, setForm] = useState({ title: "", body: "", payload: "{}", startsAt: "", endsAt: "", isPublished: false, sortOrder: 0 });
+  const [form, setForm] = useState({ title: "", body: "", payload: "{}", startsAt: "", endsAt: "", isPublished: true, sortOrder: 0 });
+  const [publishAfterUpload, setPublishAfterUpload] = useState(true);
   const router = useRouter();
   const kind = kindBySection[section];
   const currentTitle = titleBySection[section] || "لوحة المعلومات";
@@ -57,7 +58,7 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
         const response = await fetch("/api/admin/stats", { cache: "no-store" }).catch(() => null);
         if (!response) { setError("تعذّر الوصول إلى واجهة البيانات."); return; }
         const data = await response.json();
-        if (!response.ok) { setError(messageFrom(data, "أكملي إعداد قاعدة البيانات أولًا.")); return; }
+        if (!response.ok) { setError(messageFrom(data, "تعذّر تحميل الإحصائيات.")); return; }
         setStats(data); return;
       }
       if (kind) {
@@ -78,7 +79,7 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
   }, [section, kind, isSettings]);
 
   const mediaKind = useMemo(() => section === "photos" ? "photo" : section === "videos" ? "video" : section === "music" ? "song" : null, [section]);
-  function resetForm() { setEditing(null); setForm({ title: "", body: "", payload: "{}", startsAt: "", endsAt: "", isPublished: false, sortOrder: 0 }); }
+  function resetForm() { setEditing(null); setForm({ title: "", body: "", payload: "{}", startsAt: "", endsAt: "", isPublished: true, sortOrder: 0 }); }
   function editEntry(item: Entry) { setEditing(item); setForm({ title: item.title, body: item.body, payload: JSON.stringify(item.payload, null, 2), startsAt: isoToLocal(item.startsAt), endsAt: isoToLocal(item.endsAt), isPublished: item.isPublished, sortOrder: item.sortOrder }); window.scrollTo({ top: 0, behavior: "smooth" }); }
 
   async function saveEntry(event: FormEvent<HTMLFormElement>) {
@@ -102,6 +103,25 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
     const data = await response.json(); if (response.ok) setEntries(data.items);
   }
 
+  async function togglePublish(item: Entry) {
+    if (!kind) return; setBusy(true); setError(""); setStatus("");
+    try {
+      const response = await fetch(`/api/content/${kind}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          data: { title: item.title, body: item.body, payload: item.payload, startsAt: item.startsAt, endsAt: item.endsAt, isPublished: !item.isPublished, sortOrder: item.sortOrder },
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(messageFrom(data, "تعذّر تحديث حالة النشر."));
+      setStatus(!item.isPublished ? "تم نشر المحتوى وأصبح ظاهرًا في الموقع." : "تم تحويل المحتوى إلى مسودة.");
+      await reloadEntries();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "تعذّر تحديث حالة النشر."); }
+    finally { setBusy(false); }
+  }
+
   async function deleteEntry(item: Entry) {
     if (!kind || !window.confirm(`حذف «${item.title}»؟ لا يمكن استعادة سجل المحتوى بعد الحذف.`)) return;
     const response = await fetch(`/api/content/${kind}`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: item.id }) });
@@ -110,19 +130,28 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
 
   async function shiftEntry(item: Entry, delta: number) {
     if (!kind) return;
-    const response = await fetch(`/api/content/${kind}?admin=1`, { cache: "no-store" });
-    const list = await response.json(); if (!response.ok || !Array.isArray(list.items)) return;
-    const ordered: Entry[] = list.items; const index = ordered.findIndex((row) => row.id === item.id); const target = index + delta;
-    if (target < 0 || target >= ordered.length) return;
-    const a = ordered[index], b = ordered[target];
-    const nextAOrder = a.sortOrder === b.sortOrder ? target : b.sortOrder;
-    const nextBOrder = a.sortOrder === b.sortOrder ? index : a.sortOrder;
-    await Promise.all([a, b].map((row, position) => fetch(`/api/content/${kind}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: row.id, data: { title: row.title, body: row.body, payload: row.payload, startsAt: row.startsAt, endsAt: row.endsAt, isPublished: row.isPublished, sortOrder: position === 0 ? nextAOrder : nextBOrder } }) }))); await reloadEntries();
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/content/${kind}?admin=1`, { cache: "no-store" });
+      const list = await response.json(); if (!response.ok || !Array.isArray(list.items)) return;
+      const ordered: Entry[] = list.items; const index = ordered.findIndex((row) => row.id === item.id); const target = index + delta;
+      if (target < 0 || target >= ordered.length) return;
+      const a = ordered[index], b = ordered[target];
+      const nextAOrder = a.sortOrder === b.sortOrder ? target : b.sortOrder;
+      const nextBOrder = a.sortOrder === b.sortOrder ? index : a.sortOrder;
+      // Sequential PATCHes avoid concurrent GitHub SHA conflicts on data/content.json.
+      for (const [row, sortOrder] of [[a, nextAOrder], [b, nextBOrder]] as const) {
+        const res = await fetch(`/api/content/${kind}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: row.id, data: { title: row.title, body: row.body, payload: row.payload, startsAt: row.startsAt, endsAt: row.endsAt, isPublished: row.isPublished, sortOrder } }) });
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(messageFrom(err, "تعذّر تغيير الترتيب.")); }
+      }
+      await reloadEntries();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "تعذّر تغيير الترتيب."); }
+    finally { setBusy(false); }
   }
 
   async function saveSetting(key: string, value: unknown) {
     setBusy(true); setError(""); setStatus("");
-    try { const response = await fetch("/api/admin/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, value }) }); const data = await response.json(); if (!response.ok) throw new Error(messageFrom(data, "تعذّر حفظ الإعداد.")); setStatus("تم حفظ الإعداد في قاعدة البيانات."); }
+    try { const response = await fetch("/api/admin/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, value }) }); const data = await response.json(); if (!response.ok) throw new Error(messageFrom(data, "تعذّر حفظ الإعداد.")); setStatus("تم حفظ الإعداد في GitHub."); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "تعذّر حفظ الإعداد."); }
     finally { setBusy(false); }
   }
@@ -130,13 +159,17 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
   async function uploadMedia(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; if (!file || !mediaKind) return; setBusy(true); setError(""); setStatus("");
     try {
+      if (file.size > 4 * 1024 * 1024) {
+        throw new Error("الحد الأقصى للرفع المباشر هو 4 ميجابايت (قيد Vercel). للملفات الأكبر الصق رابطًا مباشرًا في خانة JSON بالشكل {\"externalUrl\":\"https://...\"}.");
+      }
       const formData = new FormData();
       formData.append("kind", mediaKind);
+      formData.append("publish", publishAfterUpload ? "1" : "0");
       formData.append("file", file);
       const response = await fetch("/api/media/upload", { method: "POST", body: formData });
       const done = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(messageFrom(done, "تعذّر رفع الملف."));
-      setStatus("تم حفظ الملف في GitHub كمسودة. انشره من القائمة أدناه ليظهر في الموقع.");
+      setStatus(publishAfterUpload ? "تم رفع الملف ونشره في الموقع بنجاح." : "تم حفظ الملف في GitHub كمسودة. انشره من القائمة أدناه ليظهر في الموقع.");
       await reloadEntries();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "تعذّر رفع الملف."); }
     finally { setBusy(false); event.target.value = ""; }
@@ -179,7 +212,7 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
       {(section === "dashboard" || section === "analytics") && <>
         <div className="admin-stats">{statsItems.map(([label, value]) => <div className="glass-panel stat-card" key={label}><span>{label}</span><strong>{value === undefined ? "—" : value}</strong></div>)}</div>
         {section === "analytics" ? <section className="glass-panel admin-panel"><h2>الصفحات الأكثر مشاهدة (بيانات فعلية)</h2>{stats.popular.length ? stats.popular.map((row) => <div className="admin-row" key={row.route}><span>{row.route}</span><strong>{row.views}</strong></div>) : <p className="form-note">لا توجد زيارات مسجلة بعد.</p>}</section> : <section className="glass-panel admin-panel"><h2>آخر التعديلات</h2>{stats.latest.length ? stats.latest.map((row, index) => <div className="admin-row" key={`${row.action}-${index}`}><span>{row.action}{row.entityType ? ` · ${row.entityType}` : ""}</span><small>{new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.createdAt))}</small></div>) : <p className="form-note">لا توجد تعديلات في سجل النشاط حتى الآن.</p>}</section>}
-        <div className="status-note" style={{ marginTop: 18 }}>الزيارات والإحصاءات تُقرأ من قاعدة البيانات فقط. القيم الفارغة تعني أن الخدمة لم تُهيأ بعد أو لا توجد بيانات.</div>
+        <div className="status-note" style={{ marginTop: 18 }}>الإحصاءات تُقرأ مباشرة من ملفات JSON في مستودع GitHub (تم إيقاف عدّاد الزيارات حتى لا يمتلئ سجل الـ commits).</div>
       </>}
 
       {kind && <>
@@ -193,11 +226,28 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
           <label className="field-label wide" style={{ display: "flex", alignItems: "center", gap: 9 }}><input type="checkbox" checked={form.isPublished} onChange={(event) => setForm({ ...form, isPublished: event.target.checked })} /> نشر المحتوى الآن (أزل العلامة لحفظه كمسودة)</label>
           <div className="wide" style={{ display: "flex", gap: 10 }}><button className="glass-button" disabled={busy}><Save size={15} /> {busy ? "جارٍ الحفظ…" : editing ? "حفظ التعديل" : "إضافة محتوى"}</button>{editing && <button type="button" className="glass-button subtle" onClick={resetForm}><X size={15} /> إلغاء</button>}</div>
         </form></section>
-        {mediaKind && <section className="glass-panel admin-panel"><h2>رفع ملف خاص (GitHub)</h2><p className="form-note">تُحفظ الصور والصوتيات الخفيفة (حتى 10–15MB) داخل مجلد خاص <code>data/media/</code> في مستودع GitHub وتُعرض فقط بعد تسجيل الدخول. للفيديوهات الكبيرة يمكنك لصق رابط خارجي داخل حقل JSON بالشكل <code>{`{"externalUrl":"https://..."}`}</code>.</p><label className="glass-button subtle" style={{ display: "inline-flex", gap: 8, alignItems: "center", marginTop: 12 }}><Upload size={15} /> {busy ? "جارٍ الرفع…" : "اختيار ملف"}<input type="file" hidden accept={mediaKind === "photo" ? "image/jpeg,image/png,image/webp,image/avif,image/gif" : mediaKind === "video" ? "video/mp4,video/webm,video/quicktime" : "audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/webm"} onChange={uploadMedia} disabled={busy} /></label></section>}
-        <section className="glass-panel admin-panel"><div className="admin-toolbar"><h2 style={{ margin: 0 }}>المحتوى الحالي · {entries.length}</h2><button className="small-button" onClick={() => void reloadEntries()}><Activity size={14} /> تحديث</button></div>{entries.length ? entries.map((item, index) => <article className="admin-row" key={item.id}><div><strong>{item.title}</strong><small>{item.isPublished ? "منشور" : "مسودة"}{item.startsAt ? ` · يبدأ ${new Date(item.startsAt).toLocaleString("ar-EG")}` : ""}</small><small>{item.body.slice(0, 120)}</small></div><div className="admin-row-actions"><button className="small-button" aria-label="تحريك لأعلى" onClick={() => void shiftEntry(item, -1)} disabled={index === 0}><ArrowUp size={14} /></button><button className="small-button" aria-label="تحريك لأسفل" onClick={() => void shiftEntry(item, 1)} disabled={index === entries.length - 1}><ArrowDown size={14} /></button><button className="small-button" onClick={() => editEntry(item)}>تعديل</button><button className="small-button danger" onClick={() => void deleteEntry(item)}><Trash2 size={14} /> حذف</button></div></article>) : <p className="form-note">لا يوجد محتوى بعد. أضيفي أول عنصر باستخدام النموذج أعلاه.</p>}</section>
+        {mediaKind && <section className="glass-panel admin-panel"><h2>رفع ملف خاص (GitHub)</h2><p className="form-note">تُحفظ الصور والصوتيات الخفيفة (حتى <strong>4 ميجابايت</strong> على Vercel) داخل مجلد خاص <code>data/media/</code> في مستودع GitHub وتُعرض فقط بعد تسجيل الدخول. للملفات الأكبر يمكنك لصق رابط خارجي داخل حقل JSON بالشكل <code>{`{"externalUrl":"https://..."}`}</code>.</p><label className="field-label" style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 12 }}><input type="checkbox" checked={publishAfterUpload} onChange={(event) => setPublishAfterUpload(event.target.checked)} /> نشر الملف تلقائيًا في الموقع فور رفعه</label><label className="glass-button subtle" style={{ display: "inline-flex", gap: 8, alignItems: "center", marginTop: 12 }}><Upload size={15} /> {busy ? "جارٍ الرفع…" : "اختيار ملف"}<input type="file" hidden accept={mediaKind === "photo" ? "image/jpeg,image/png,image/webp,image/avif,image/gif" : mediaKind === "video" ? "video/mp4,video/webm,video/quicktime" : "audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/webm"} onChange={uploadMedia} disabled={busy} /></label></section>}
+        <section className="glass-panel admin-panel"><div className="admin-toolbar"><h2 style={{ margin: 0 }}>المحتوى الحالي · {entries.length}</h2><button className="small-button" onClick={() => void reloadEntries()}><Activity size={14} /> تحديث</button></div>{entries.length ? entries.map((item, index) => {
+          const previewUrl = typeof item.payload?.signedUrl === "string" ? item.payload.signedUrl : null;
+          return <article className="admin-row" key={item.id} style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ minWidth: 0, flex: "1 1 220px" }}><strong>{item.title}</strong><small>{item.isPublished ? "منشور ✅" : "مسودة (مخفي من الموقع)"}{item.startsAt ? ` · يبدأ ${new Date(item.startsAt).toLocaleString("ar-EG")}` : ""}</small>{item.body && <small>{item.body.slice(0, 120)}</small>}</div>
+              <div className="admin-row-actions">
+                <button className="small-button" disabled={busy} onClick={() => void togglePublish(item)}>{item.isPublished ? "إخفاء" : "نشر"}</button>
+                <button className="small-button" aria-label="تحريك لأعلى" onClick={() => void shiftEntry(item, -1)} disabled={busy || index === 0}><ArrowUp size={14} /></button>
+                <button className="small-button" aria-label="تحريك لأسفل" onClick={() => void shiftEntry(item, 1)} disabled={busy || index === entries.length - 1}><ArrowDown size={14} /></button>
+                <button className="small-button" onClick={() => editEntry(item)}>تعديل</button>
+                <button className="small-button danger" disabled={busy} onClick={() => void deleteEntry(item)}><Trash2 size={14} /> حذف</button>
+              </div>
+            </div>
+            {previewUrl && item.kind === "song" && <audio controls preload="none" src={previewUrl} style={{ width: "100%" }} />}
+            {previewUrl && item.kind === "photo" && <img src={previewUrl} alt={item.title} style={{ maxHeight: 160, width: "auto", maxWidth: "100%", borderRadius: 12, objectFit: "cover" }} />}
+            {previewUrl && item.kind === "video" && <video controls playsInline preload="metadata" src={previewUrl} style={{ maxHeight: 220, width: "100%", borderRadius: 12 }} />}
+          </article>;
+        }) : <p className="form-note">لا يوجد محتوى بعد. أضف أول عنصر باستخدام النموذج أعلاه.</p>}</section>
       </>}
 
-      {isSettings && <section className="glass-panel admin-panel"><h2>{section === "appearance" ? "المظهر" : "محتوى الصفحة الرئيسية"}</h2><label className="field-label">رسالة الترحيب<textarea className="glass-textarea" rows={5} value={String(settings.home_message ?? "أهلًا بسوما..\nيمكن العالم كبير جدًا، لكن النهارده حبيت أعملك عالم صغير مخصوص ليكي.")} onChange={(event) => setSettings({ ...settings, home_message: event.target.value })} /></label><button className="glass-button" style={{ marginTop: 12 }} disabled={busy} onClick={() => void saveSetting("home_message", settings.home_message)}><Save size={15} /> حفظ رسالة الصفحة</button><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 20 }}><label className="field-label">اللون الأساسي<input className="glass-input" type="color" value={String(settings.primary_color ?? "#641b33")} onChange={(event) => setSettings({ ...settings, primary_color: event.target.value })} /></label><label className="field-label">اللون الثانوي<input className="glass-input" type="color" value={String(settings.secondary_color ?? "#d9b18a")} onChange={(event) => setSettings({ ...settings, secondary_color: event.target.value })} /></label></div><button className="glass-button" style={{ marginTop: 12 }} onClick={() => void saveSetting("primary_color", settings.primary_color)}>حفظ اللون الأساسي</button></section>}
+      {isSettings && <section className="glass-panel admin-panel"><h2>{section === "appearance" ? "المظهر" : "محتوى الصفحة الرئيسية"}</h2><label className="field-label">رسالة الترحيب<textarea className="glass-textarea" rows={5} value={String(settings.home_message ?? "أهلًا بسوما..\nيمكن العالم كبير جدًا، لكن النهارده حبيت أعملك عالم صغير مخصوص ليكي.")} onChange={(event) => setSettings({ ...settings, home_message: event.target.value })} /></label><button className="glass-button" style={{ marginTop: 12 }} disabled={busy} onClick={() => void saveSetting("home_message", settings.home_message ?? "أهلًا بسوما..\nيمكن العالم كبير جدًا، لكن النهارده حبيت أعملك عالم صغير مخصوص ليكي.")}><Save size={15} /> حفظ رسالة الصفحة</button><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 20 }}><label className="field-label">اللون الأساسي<input className="glass-input" type="color" value={String(settings.primary_color ?? "#641b33")} onChange={(event) => setSettings({ ...settings, primary_color: event.target.value })} /></label><label className="field-label">اللون الثانوي<input className="glass-input" type="color" value={String(settings.secondary_color ?? "#d9b18a")} onChange={(event) => setSettings({ ...settings, secondary_color: event.target.value })} /></label></div><div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}><button className="glass-button" disabled={busy} onClick={() => void saveSetting("primary_color", settings.primary_color ?? "#641b33")}>حفظ اللون الأساسي</button><button className="glass-button subtle" disabled={busy} onClick={() => void saveSetting("secondary_color", settings.secondary_color ?? "#d9b18a")}>حفظ اللون الثانوي</button></div></section>}
 
       {isSecurity && <><section className="glass-panel admin-panel"><h2>تغيير كلمة مرور الأدمن</h2><form className="admin-content-form" onSubmit={changeAdminPassword}><label className="field-label">كلمة المرور الحالية<input name="currentPassword" type="password" className="glass-input" required autoComplete="current-password" /></label><label className="field-label">كلمة مرور جديدة (6 أحرف على الأقل)<input name="newPassword" type="password" className="glass-input" minLength={6} maxLength={128} required autoComplete="new-password" /></label><button className="glass-button" disabled={busy}><LockKeyhole size={15} /> تغيير كلمة المرور</button></form></section><section className="glass-panel admin-panel"><h2>تغيير كلمة مرور الموقع</h2><form onSubmit={changeSitePassword} className="admin-content-form"><label className="field-label">كلمة مرور الموقع الجديدة (4 أحرف على الأقل)<input name="sitePassword" className="glass-input" type="password" minLength={4} maxLength={128} required autoComplete="new-password" /></label><button className="glass-button" disabled={busy}>حفظ كلمة المرور</button></form><p className="form-note" style={{ marginTop: 12 }}>تُحفظ مباشرة داخل <code>data/auth.json</code> في مستودع GitHub الخاص بدون أي hash.</p></section></>}
 
@@ -205,9 +255,8 @@ export function AdminWorkspace({ section = "dashboard" }: { section?: string }) 
 
       {section === "home-editor" && <section className="glass-panel admin-panel"><h2>معاينة</h2><p className="form-note">هذه معاينة فورية لإعدادات اللون ورسالة الترحيب. النشر المباشر لا يحدث إلا بعد حفظ التغييرات.</p><div className="glass-panel" style={{ padding: 20, marginTop: 12, borderColor: String(settings.secondary_color ?? "#d9b18a") }}><strong style={{ color: String(settings.secondary_color ?? "#d9b18a") }}>SOMA</strong><p style={{ whiteSpace: "pre-line" }}>{String(settings.home_message ?? "أهلًا بسوما..")}</p></div></section>}
 
-      {section === "appearance" && <section className="glass-panel admin-panel"><button className="glass-button" onClick={() => void saveSetting("secondary_color", settings.secondary_color)}>حفظ اللون الثانوي</button></section>}
       {section === "appearance" && <section className="glass-panel admin-panel"><h2>استوديو المظهر</h2><p className="form-note">تم حفظ الألوان في <code>data/settings.json</code> داخل GitHub وتُطبّق مباشرة على الصفحة الرئيسية.</p><button className="small-button" onClick={() => router.push("/admin/home-editor")}>فتح محرر الصفحة الرئيسية</button></section>}
-      {section === "settings" && <section className="glass-panel admin-panel"><h2>إعدادات النظام</h2><div className="admin-row"><span>المنطقة الزمنية</span><strong>Africa/Cairo</strong></div><div className="admin-row"><span>تخزين البيانات</span><strong>ملفات JSON في GitHub (بدون قاعدة بيانات)</strong></div><div className="admin-row"><span>الملفات المرفوعة</span><strong>مجلد خاص data/media/ في GitHub</strong></div><div className="admin-row"><span>حالة النشر</span><strong>غير منشور تلقائيًا (مع [skip ci])</strong></div></section>}
+      {section === "settings" && <section className="glass-panel admin-panel"><h2>إعدادات النظام</h2><div className="admin-row"><span>المنطقة الزمنية</span><strong>Africa/Cairo</strong></div><div className="admin-row"><span>تخزين البيانات</span><strong>ملفات JSON في GitHub (بدون قاعدة بيانات)</strong></div><div className="admin-row"><span>الملفات المرفوعة</span><strong>مجلد خاص data/media/ في GitHub</strong></div><div className="admin-row"><span>حالة النشر</span><strong>تلقائي عند التفعيل (مع [skip ci])</strong></div></section>}
       {section === "home-editor" && <section className="glass-panel admin-panel"><h2>ملاحظة</h2><p className="form-note">بعض عناصر الصفحة مثل العداد والتجميعات تُشتق تلقائيًا. عدّلي الرسائل والأقسام في وحداتها الخاصة.</p></section>}
     </div>
   </div></main>;

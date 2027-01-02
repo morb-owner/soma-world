@@ -30,6 +30,7 @@ export function SomaExperience() {
   const [activeSurprise, setActiveSurprise] = useState<Entry | null>(null);
   const [activeLetter, setActiveLetter] = useState<Entry | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [audioError, setAudioError] = useState("");
   const [volume, setVolume] = useState(0.7);
   const [selectedSong, setSelectedSong] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -37,7 +38,7 @@ export function SomaExperience() {
 
   useEffect(() => {
     const timer = window.setInterval(() => setBirthday(getBirthdaySnapshot()), 1000);
-    const kinds = ["letter", "memory", "photo", "video", "song", "surprise", "timeline", "timeCapsule", "dailyMessage", "wish"];
+    const kinds = ["message", "letter", "memory", "photo", "video", "song", "surprise", "timeline", "timeCapsule", "dailyMessage", "wish"];
     void Promise.all(kinds.map(async (kind) => {
       try {
         const response = await fetch(`/api/content/${kind}`, { cache: "no-store" });
@@ -52,6 +53,8 @@ export function SomaExperience() {
   }, []);
 
   const songs = entries.song ?? [];
+  const messages = entries.message ?? [];
+  const wishes = entries.wish ?? [];
   const dailyMessages = entries.dailyMessage ?? [];
   const dailyMessage = useMemo(() => {
     if (!dailyMessages.length) return null;
@@ -59,18 +62,57 @@ export function SomaExperience() {
     const day = local.day + local.month * 31 + local.year;
     return dailyMessages[Math.abs(day) % dailyMessages.length];
   }, [dailyMessages]);
-  const activeSong = songs[selectedSong % Math.max(1, songs.length)];
+  const safeSongIndex = songs.length ? selectedSong % songs.length : 0;
+  const activeSong = songs[safeSongIndex];
+  const activeSongUrl = typeof activeSong?.payload?.signedUrl === "string" ? activeSong.payload.signedUrl : undefined;
   const timeUnits = [
     [birthday.countdown.days, "يوم"], [birthday.countdown.hours, "ساعة"], [birthday.countdown.minutes, "دقيقة"], [birthday.countdown.seconds, "ثانية"],
   ] as const;
 
-  async function toggleMusic() {
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume;
+  }, [volume]);
+
+  function playSongAt(index: number) {
     const audio = audioRef.current;
-    const src = activeSong?.payload?.signedUrl;
-    if (!audio || typeof src !== "string") return;
+    const target = songs[index];
+    const src = typeof target?.payload?.signedUrl === "string" ? target.payload.signedUrl : "";
+    if (!audio || !src) {
+      setAudioError("ملف الأغنية غير متاح حاليًا.");
+      return;
+    }
+    setAudioError("");
+    const currentAttr = audio.getAttribute("src") || "";
+    const isSame = currentAttr === src;
+    setSelectedSong(index);
     audio.volume = volume;
-    if (playing) { audio.pause(); setPlaying(false); }
-    else { try { await audio.play(); setPlaying(true); } catch { setPlaying(false); } }
+    if (!isSame) {
+      audio.src = src;
+      audio.load();
+    }
+    void audio.play().catch(() => {
+      setPlaying(false);
+      setAudioError("تعذّر تشغيل الأغنية الآن. تأكدي من الاتصال أو اضغطي تشغيل مرة أخرى.");
+    });
+  }
+
+  function toggleMusic() {
+    const audio = audioRef.current;
+    if (!audio || !activeSongUrl) return;
+    setAudioError("");
+    if (playing) {
+      audio.pause();
+      return;
+    }
+    if (audio.getAttribute("src") !== activeSongUrl) {
+      audio.src = activeSongUrl;
+      audio.load();
+    }
+    audio.volume = volume;
+    void audio.play().catch(() => {
+      setPlaying(false);
+      setAudioError("تعذّر تشغيل الأغنية الآن. تأكدي من الاتصال أو اضغطي تشغيل مرة أخرى.");
+    });
   }
 
   const contentSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
@@ -110,6 +152,7 @@ export function SomaExperience() {
               <div aria-label="العد التنازلي لعيد الميلاد" className="countdown">{timeUnits.map(([value, label]) => <div className="count-unit" key={label}><b>{String(value).padStart(2, "0")}</b><span>{label}</span></div>)}</div>
             </div>
           )}
+          {!!wishes.length && <div className="entry-list" style={{ marginTop: 14 }}>{wishes.map((entry) => <article className="glass-panel entry-card" key={entry.id}><div><h3><Cake size={14} style={{ color: "var(--gold)", verticalAlign: "-2px", marginLeft: 6 }} />{entry.title}</h3><p style={{ whiteSpace: "pre-line" }}>{entry.body}</p></div></article>)}</div>}
         </section>
 
         <section id="our-world" className="content-section">
@@ -118,6 +161,11 @@ export function SomaExperience() {
             {featureLinks.map(({ id, kind, title, note, icon: Icon }) => <button className="glass-panel feature-card" key={id} onClick={() => contentSection(id)}><span className="feature-icon"><Icon size={19} /></span><h3>{title}</h3><p>{note}{entries[kind]?.length ? ` · ${entries[kind].length} محتوى` : ""}</p></button>)}
           </div>
         </section>
+
+        {!!messages.length && <section id="messages" className="content-section">
+          <div className="section-head"><div><p className="section-kicker">LITTLE NOTES</p><h2 className="section-title">رسائل ليكي</h2></div></div>
+          <div className="entry-list">{messages.map((entry) => <article className="glass-panel entry-card" key={entry.id}><div><h3>{entry.title}</h3><p style={{ whiteSpace: "pre-line" }}>{entry.body}</p></div><time className="entry-date">{formatDate(entry.startsAt || entry.createdAt)}</time></article>)}</div>
+        </section>}
 
         <section id="letters" className="content-section">
           <div className="section-head"><div><p className="section-kicker">SEALED WITH LOVE</p><h2 className="section-title">جوابات صغيرة، حب كبير</h2></div></div>
@@ -132,14 +180,38 @@ export function SomaExperience() {
         <section id="gallery" className="content-section">
           <div className="section-head"><div><p className="section-kicker">OUR LITTLE ALBUM</p><h2 className="section-title">ألبوم الذكريات</h2></div></div>
           {(entries.photo ?? []).length ? <div className="card-grid">{entries.photo.map((entry) => <figure className="glass-panel" key={entry.id} style={{ margin: 0, overflow: "hidden" }}>{typeof entry.payload.signedUrl === "string" && entry.payload.signedUrl ? <img src={entry.payload.signedUrl} alt={String(entry.payload.alt || entry.title)} loading="lazy" style={{ width: "100%", height: 230, objectFit: "cover" }} /> : <div className="media-empty" style={{ height: 230, display: "grid", placeItems: "center" }}>الصورة غير متاحة مؤقتًا</div>}<figcaption style={{ padding: 14, color: "#ecdadd", fontSize: 12 }}>{entry.title}</figcaption></figure>)}</div> : <div className="glass-panel media-empty">الألبوم محفوظ للصور التي تختارون إضافتها. الصور المرفوعة خاصة ولا تُعرض إلا بعد الدخول.</div>}
-          {(entries.video ?? []).map((entry) => typeof entry.payload.signedUrl === "string" ? <div key={entry.id} className="glass-panel" style={{ marginTop: 14, padding: 14 }}><video controls preload="metadata" style={{ width: "100%", maxHeight: 480, borderRadius: 16 }} src={String(entry.payload.signedUrl)} /><p>{entry.title}</p></div> : null)}
+          {(entries.video ?? []).map((entry) => typeof entry.payload.signedUrl === "string" && entry.payload.signedUrl ? <div key={entry.id} className="glass-panel" style={{ marginTop: 14, padding: 14 }}><video controls playsInline preload="metadata" style={{ width: "100%", maxHeight: 480, borderRadius: 16 }} src={entry.payload.signedUrl} /><p>{entry.title}</p></div> : null)}
         </section>
 
         <section id="music" className="content-section">
           <div className="section-head"><div><p className="section-kicker">SOMA SOUNDTRACK</p><h2 className="section-title">موسيقى على مزاجك</h2></div></div>
-          <div className="glass-panel age-panel"><div><p className="section-kicker">{activeSong?.title || "قائمة سوما"}</p><div className="age-caption">التشغيل يبدأ لما تضغطي بنفسك — مفيش تشغيل تلقائي.</div></div><div style={{ display: "flex", alignItems: "center", gap: 11 }}><button className="glass-button" onClick={toggleMusic} disabled={!activeSong || typeof activeSong.payload.signedUrl !== "string"} aria-label={playing ? "إيقاف" : "تشغيل"}>{playing ? <Pause size={16} /> : <Play size={16} />}</button><label aria-label="مستوى الصوت" style={{ display: "flex", gap: 6, alignItems: "center" }}><Volume2 size={15} /><input type="range" min="0" max="1" step=".05" value={volume} onChange={(event) => { const next = Number(event.target.value); setVolume(next); if (audioRef.current) audioRef.current.volume = next; }} /></label><audio ref={audioRef} src={activeSong?.payload.signedUrl as string | undefined} onEnded={() => setPlaying(false)} /></div></div>
+          <div className="glass-panel age-panel" style={{ flexWrap: "wrap", gap: 16 }}>
+            <div style={{ minWidth: 0, flex: "1 1 260px" }}>
+              <p className="section-kicker" style={{ wordBreak: "break-word" }}>{activeSong?.title || "قائمة سوما"}</p>
+              <div className="age-caption">التشغيل يبدأ لما تضغطي بنفسك — مفيش تشغيل تلقائي.</div>
+              {audioError && <p className="form-error" role="alert" style={{ marginTop: 8 }}>{audioError}</p>}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 11, flexWrap: "wrap" }}>
+              <button className="glass-button" onClick={toggleMusic} disabled={!activeSongUrl} aria-label={playing ? "إيقاف" : "تشغيل"}>{playing ? <Pause size={16} /> : <Play size={16} />}</button>
+              <label aria-label="مستوى الصوت" style={{ display: "flex", gap: 6, alignItems: "center" }}><Volume2 size={15} /><input type="range" min="0" max="1" step=".05" value={volume} onChange={(event) => { const next = Number(event.target.value); setVolume(next); if (audioRef.current) audioRef.current.volume = next; }} /></label>
+            </div>
+            <audio
+              ref={audioRef}
+              src={activeSongUrl}
+              controls
+              preload="metadata"
+              style={{ width: "100%", marginTop: 4 }}
+              onPlay={() => { setPlaying(true); setAudioError(""); }}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setPlaying(false)}
+              onError={() => {
+                setPlaying(false);
+                if (activeSongUrl) setAudioError("تعذّر تحميل ملف الصوت حاليًا.");
+              }}
+            />
+          </div>
           {!songs.length && <div className="glass-panel media-empty" style={{ marginTop: 12 }}>أضيفوا الأغاني وقوائم التشغيل من لوحة الإدارة. التشغيل لا يبدأ إلا باختيار سوما.</div>}
-          {!!songs.length && <div className="entry-list" style={{ marginTop: 12 }}>{songs.map((song, index) => <button className="glass-panel entry-card" key={song.id} onClick={() => { setSelectedSong(index); setPlaying(false); window.setTimeout(() => { void audioRef.current?.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); }, 30); }}><div><h3>{song.title}</h3><p>{String(song.payload.artist || "")}</p></div><Play size={15} /></button>)}</div>}
+          {!!songs.length && <div className="entry-list" style={{ marginTop: 12 }}>{songs.map((song, index) => <button className="glass-panel entry-card" key={song.id} onClick={() => playSongAt(index)} style={index === safeSongIndex ? { borderColor: "var(--gold)" } : undefined}><div style={{ textAlign: "right" }}><h3>{song.title}</h3><p>{String(song.payload.artist || "")}</p></div>{index === safeSongIndex && playing ? <Pause size={15} /> : <Play size={15} />}</button>)}</div>}
         </section>
 
         <section id="surprises" className="content-section">
@@ -154,7 +226,7 @@ export function SomaExperience() {
 
         {!!(entries.timeCapsule ?? []).length && <section className="content-section"><div className="section-head"><div><p className="section-kicker">SEALED FOR THE FUTURE</p><h2 className="section-title">كبسولة الزمن</h2></div></div><div className="entry-list">{entries.timeCapsule.map((entry) => <article className="glass-panel entry-card" key={entry.id}><div><h3>{entry.title}</h3><p>{entry.body}</p></div><time className="entry-date">{formatDate(entry.startsAt || entry.payload.openAt as string)}</time></article>)}</div></section>}
 
-        <footer className="footer"><div className="footer-inner"><span>DESIGNED WITH LOVE. BUILT WITH PERFECTION.</span><a href="/api/access" onClick={async (event) => { event.preventDefault(); await fetch("/api/access", { method: "DELETE" }); window.location.reload(); }}>قفل العالم</a></div><p style={{ marginTop: 18 }}>خلفية كونية: Scott Lord / Pexels</p></footer>
+        <footer className="footer"><div className="footer-inner"><span>DESIGNED WITH LOVE. BUILT WITH PERFECTION.</span><a href="/api/access" onClick={async (event) => { event.preventDefault(); await fetch("/api/access", { method: "DELETE" }); window.location.reload(); }}>قفل العالم</a></div><p style={{ marginTop: 18 }}>خلفية كونية: SOMA WORLD</p></footer>
       </div>
 
       {activeSurprise && <div className="surprise-modal" role="dialog" aria-modal="true" aria-labelledby="surprise-title" onClick={() => setActiveSurprise(null)}><motion.div className="glass-panel" initial={reduceMotion ? false : { scale: .94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} onClick={(event) => event.stopPropagation()}><span style={{ fontSize: 34 }}>✨</span><h2 id="surprise-title">{activeSurprise.title}</h2><p>{activeSurprise.body}</p><button className="glass-button" onClick={() => setActiveSurprise(null)}>حلوة أوي</button></motion.div></div>}
