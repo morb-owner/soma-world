@@ -16,5 +16,18 @@
     "sortOrder": 0,
     "createdAt": "2027-01-02T01:56:26.292Z",
     "updatedAt": "2027-01-02T01:56:26.292Z"
+  },
+  {
+    "id": "fab2043a-9145-466c-93a5-0ffdf6469b04",
+    "kind": "message",
+    "title": "__smoke_test__",
+    "body": "test body",
+    "payload": {},
+    "startsAt": null,
+    "endsAt": null,
+    "isPublished": false,
+    "sortOrder": 999,
+    "createdAt": "2027-01-02T02:02:58.316Z",
+    "updatedAt": "2027-01-02T02:02:58.316Z"
   }
 ]
