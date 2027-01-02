@@ -1,5 +1,12 @@
 [
   {
+    "id": "8a471a77-c2ee-48ed-bf62-1e645a0d78e4",
+    "action": "admin.login",
+    "entityType": "security",
+    "entityId": null,
+    "createdAt": "2027-01-02T02:02:55.631Z"
+  },
+  {
     "id": "0d699bd4-e5c3-42c4-893d-35a9a063ae88",
     "action": "media.upload",
     "entityType": "song",
