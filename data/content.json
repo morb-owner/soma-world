@@ -25,10 +25,10 @@
     "payload": {},
     "startsAt": "2027-01-09T21:59:00.000Z",
     "endsAt": "2100-01-02T16:43:00.000Z",
-    "isPublished": true,
+    "isPublished": false,
     "sortOrder": 1,
     "createdAt": "2027-01-02T16:44:32.018Z",
-    "updatedAt": "2027-01-02T17:06:28.972Z"
+    "updatedAt": "2027-01-02T17:12:35.259Z"
   },
   {
     "id": "bc085a18-a164-4a9e-a13b-5178247c41d8",
