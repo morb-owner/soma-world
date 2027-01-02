@@ -1,5 +1,12 @@
 [
   {
+    "id": "626b8a77-8a52-4e0c-9252-3c1ecb76a014",
+    "action": "admin.login",
+    "entityType": "security",
+    "entityId": null,
+    "createdAt": "2027-01-02T00:23:53.096Z"
+  },
+  {
     "id": "c2474636-0e63-4a90-81dd-785a9bb036fa",
     "action": "admin.login",
     "entityType": "security",
