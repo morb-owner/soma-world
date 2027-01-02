@@ -29,5 +29,18 @@
     "sortOrder": 1,
     "createdAt": "2027-01-02T16:44:32.018Z",
     "updatedAt": "2027-01-02T17:06:28.972Z"
+  },
+  {
+    "id": "bc085a18-a164-4a9e-a13b-5178247c41d8",
+    "kind": "message",
+    "title": "رسالتي🥹🏡",
+    "body": "هفضل اقلك اني بحبك وانا فعلا بحبك🥹🏡♡",
+    "payload": {},
+    "startsAt": "2027-01-09T21:59:00.000Z",
+    "endsAt": "2100-01-02T17:11:00.000Z",
+    "isPublished": false,
+    "sortOrder": 0,
+    "createdAt": "2027-01-02T17:12:13.239Z",
+    "updatedAt": "2027-01-02T17:12:13.239Z"
   }
 ]
