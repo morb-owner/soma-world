@@ -1,5 +1,12 @@
 [
   {
+    "id": "d667f776-1486-46d1-9ae8-44616063b9cb",
+    "action": "content.delete",
+    "entityType": "message",
+    "entityId": "fab2043a-9145-466c-93a5-0ffdf6469b04",
+    "createdAt": "2027-01-02T02:03:03.556Z"
+  },
+  {
     "id": "18033d94-9e07-456e-8b5b-64dab104e65a",
     "action": "content.update",
     "entityType": "message",
