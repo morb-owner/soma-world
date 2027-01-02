@@ -1,5 +1,12 @@
 [
   {
+    "id": "d19656ec-d10e-43f2-8aec-35f6f03940f0",
+    "action": "content.update",
+    "entityType": "message",
+    "entityId": "bc085a18-a164-4a9e-a13b-5178247c41d8",
+    "createdAt": "2027-01-02T17:14:35.959Z"
+  },
+  {
     "id": "a02d3404-2498-4031-b5a7-049eca5c28ae",
     "action": "content.update",
     "entityType": "wish",
